@@ -128,7 +128,7 @@ function LearnMode({ completedSet, onOpenLesson }) {
 }
 
 function ControlPanel(props) {
-  const { pos, setPos, collapsed, setCollapsed, mode, setMode } = props;
+  const { pos, setPos, collapsed, setCollapsed } = props;
   const dragRef = React.useRef(null);
   const [layersOpen, setLayersOpen] = React.useState(false);
   const [viewsOpen, setViewsOpen] = React.useState(true);   // collapse presets to free space for results
@@ -178,27 +178,6 @@ function ControlPanel(props) {
 
       {!collapsed && (
         <React.Fragment>
-          {/* mode tabs - Explore · Systems · Learn */}
-          <div style={{ padding: mobile ? '12px 12px 10px' : '0 12px 12px' }}>
-            <Segmented value={mode} onChange={setMode}
-              options={[
-                { value: 'explore', label: 'Explore', icon: 'compass' },
-                { value: 'systems', label: 'Stories', icon: 'route' },
-                { value: 'learn', label: 'Games', icon: 'graduation' },
-              ]} />
-          </div>
-
-          {(mode === 'systems' || mode === 'learn') && (
-            <div style={{ position: 'relative', flex: 1, minHeight: 0, display: 'flex' }}>
-              <div className="scroll" style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
-                {mode === 'systems' && <SystemsMode activeSystem={props.activeSystem} onStartSystem={props.onStartSystem} />}
-                {mode === 'learn' && <LearnMode completedSet={props.completedSet} onOpenLesson={props.onOpenLesson} />}
-              </div>
-              <div className="panel-fade" />
-            </div>
-          )}
-
-          {mode === 'explore' && (
           <React.Fragment>
           {/* search */}
           {!mobile && (
@@ -302,7 +281,6 @@ function ControlPanel(props) {
           </div>
           )}
           </React.Fragment>
-          )}
         </React.Fragment>
       )}
     </div>

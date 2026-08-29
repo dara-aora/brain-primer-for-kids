@@ -161,23 +161,58 @@ function BrainBuddy({ selected, onReveal }) {
 
 // Nori is deliberately made from simple HTML/CSS shapes: fast, free, and easy
 // to animate on an iPad without relying on a third-party character service.
-function NoriGuide({ selected, onReveal }) {
+function NoriGuide({ selected, lesson, onStartJourney }) {
   const [hello,setHello]=React.useState(true);
   const [talking,setTalking]=React.useState(true);
-  const looking=!!selected;
-  const feeling = !selected ? 'curious' : (selected.category==='deep_grey'||selected.category==='diencephalon' ? 'caring' : selected.category==='ventricles' ? 'excited' : 'proud');
-  React.useEffect(()=>{ setTalking(true); const t=setTimeout(()=>setTalking(false),3600); return()=>clearTimeout(t); },[selected,hello]);
-  const note=looking
+  const [spot,setSpot]=React.useState(null);
+  const drag=React.useRef(null);
+  const handledTap=React.useRef(false);
+  const looking=!!selected && !lesson;
+  const travelling=looking || !!lesson;
+  const feeling = lesson ? 'caring' : (!selected ? 'curious' : (selected.category==='deep_grey'||selected.category==='diencephalon' ? 'caring' : selected.category==='ventricles' ? 'excited' : 'proud'));
+  React.useEffect(()=>{ if(lesson && lesson.playing){setTalking(true);return;} setTalking(true); const t=setTimeout(()=>setTalking(false),3600); return()=>clearTimeout(t); },[selected,hello,lesson&&lesson.title,lesson&&lesson.playing]);
+  const note=lesson && lesson.playing ? lesson.say : (looking
     ? `Oh! You found the ${selected.label}. Let’s look at it together.`
-    : 'Hi, curious friend! Tap a brain part and I’ll fly over to explore it with you.';
-  return <div className={'nori-guide nori-'+feeling+' '+(looking?'nori-looking':'')+(talking?' nori-talking':'')} style={{left:looking?'58%':'calc(100% - 126px)',top:looking?'38%':'72px'}}>
+    : 'Hi there! Welcome to your very own brain. I’m Nori — tap me and we’ll fly through its amazing teams together!');
+  const startDrag=e=>{ drag.current={x:e.clientX,y:e.clientY,left:spot?spot.x:e.currentTarget.getBoundingClientRect().left+35,top:spot?spot.y:e.currentTarget.getBoundingClientRect().top+35,moved:false}; e.currentTarget.setPointerCapture(e.pointerId); };
+  const moveDrag=e=>{ if(!drag.current)return; const dx=e.clientX-drag.current.x,dy=e.clientY-drag.current.y; if(Math.abs(dx)+Math.abs(dy)>5)drag.current.moved=true; setSpot({x:Math.max(46,Math.min(innerWidth-46,drag.current.left+dx)),y:Math.max(82,Math.min(innerHeight-50,drag.current.top+dy))}); };
+  const tapNori=()=>{ if(!selected && !lesson && onStartJourney){onStartJourney();} else setHello(h=>!h); };
+  const endDrag=()=>{ const moved=drag.current&&drag.current.moved; drag.current=null; if(!moved){handledTap.current=true;tapNori();setTimeout(()=>{handledTap.current=false;},0);} };
+  const home={left:'calc(100% - 126px)',top:'72px'};
+  const target=lesson&&lesson.spot ? lesson.spot : (looking?{left:'58%',top:'38%'}:home);
+  return <div className={'nori-guide nori-'+feeling+' '+(travelling?'nori-looking':'')+(talking?' nori-talking':'')} style={{left:spot?spot.x:target.left,top:spot?spot.y:target.top}}>
     <div className="nori-bubble">{hello ? note : 'I’m right here when you want to explore.'}</div>
-    <button className="nori-character" onClick={()=>{setHello(h=>!h); if(!looking) onReveal();}} aria-label="Talk with Nori">
+    <button className="nori-character" onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={endDrag} onClick={()=>{if(!handledTap.current)tapNori();}} aria-label="Drag Nori, or tap her to start a guided brain adventure">
       <span className="nori-antenna">✦</span><span className="nori-face"><i className="nori-eye"/><i className="nori-eye"/><b className="nori-mouth"/></span><span className="nori-heart">♥</span>
     </button>
     <div className="nori-name">Nori</div>
   </div>;
 }
+
+const NoriLesson = React.forwardRef(function NoriLesson({ onView, onState }, ref) {
+  const steps=[
+    {view:'whole',title:'Welcome to your brain!',bubble:'Your brain is your brilliant helper team!',spot:{left:'66%',top:'24%'},say:'Hi there! Welcome to your very own brain. I’m Nori. Your brain is your body’s amazing helper team: it helps you breathe, move, learn, remember, imagine, and feel. Let’s fly together and meet the teams inside!'},
+    {view:'whole',title:'The wrinkly thinking team',bubble:'These wrinkles help you think big thoughts!',spot:{left:'62%',top:'32%'},say:'First, look at this wrinkly outer layer. It is called the cortex. All those folds let lots of brain cells fit into a small space. This team helps you notice the world, use words, make plans, and have wonderful ideas.'},
+    {view:'whole',title:'Plan, listen, and see',bubble:'Different spots are brilliant at different jobs!',spot:{left:'71%',top:'42%'},say:'Let’s fly around the outside. The front helps you plan and make choices. The sides help with sounds and words. The back helps your eyes turn light into pictures. Your brain teams pass messages to one another so you can understand what is happening.'},
+    {view:'vent',title:'The brain’s cushiony water',bubble:'These blue rooms keep your brain cozy and safe.',spot:{left:'50%',top:'46%'},say:'Now we can peek inside. These blue spaces are called ventricles. They hold a special clear fluid that cushions your brain, a bit like a soft water pillow. Your brain needs protection because it works so hard all day.'},
+    {view:'limbic',title:'Memory and feeling helpers',bubble:'A tiny memory helper saves special moments.',spot:{left:'54%',top:'51%'},say:'Here are some memory and feeling helpers. The hippocampus is shaped a little like a seahorse and helps save new memories, like a fun day at school. Another helper notices big feelings. Every feeling is a message, and it is always okay to notice how you feel.'},
+    {view:'deep',title:'The message station',bubble:'The thalamus sends messages to the right place!',spot:{left:'48%',top:'48%'},say:'Deep inside is a busy message station called the thalamus. It helps important information, like sounds, touches, and things you see, travel to the brain teams that need it. It is a little like a kind traffic guide for messages.'},
+    {view:'bgnuc',title:'Your movement helpers',bubble:'These helpers make dancing, drawing, and running smoother!',spot:{left:'55%',top:'58%'},say:'These movement helpers work together when you walk, dance, draw, or kick a ball. They help your body begin a movement, keep it smooth, and stop at the right time. Your brain helps every wiggle become a choice.'},
+    {view:'whole',title:'Your always-on helper',bubble:'Your brain helps you even while you rest.',spot:{left:'52%',top:'66%'},say:'Down near the bottom, the brainstem helps with important jobs that happen without you needing to remember, like breathing and keeping your heart beating. Even when you sleep, your brain is caring for you.'},
+    {view:'whole',title:'One amazing team',bubble:'Your brain teams work together just for you!',spot:{left:'66%',top:'24%'},say:'You did it! Your brain has many special teams, and they work together every day to help you be you. You can pause, ask questions, and explore any part again. Now let’s play a tiny brain game together!'},
+  ];
+  const [open,setOpen]=React.useState(false),[playing,setPlaying]=React.useState(false),[step,setStep]=React.useState(0),[paused,setPaused]=React.useState(false),[quiz,setQuiz]=React.useState(false),[result,setResult]=React.useState(''); const interrupted=React.useRef(false);
+  React.useEffect(()=>{ if(onState)onState(open && playing && !quiz ? {title:steps[step].title,say:steps[step].bubble,spot:steps[step].spot,playing:true} : null); },[open,playing,quiz,step]);
+  const stop=()=>{interrupted.current=true;if('speechSynthesis'in window)speechSynthesis.cancel();setPlaying(false);setPaused(true);};
+  const speak=i=>{const s=steps[i];onView(s.view);if(!('speechSynthesis'in window)){setPlaying(false);return;} speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(s.say);u.rate=.86;u.pitch=1.08;u.onend=()=>{if(interrupted.current){setPlaying(false);return;}if(i<steps.length-1){setStep(i+1);speak(i+1);}else{setPlaying(false);setQuiz(true);}};setPlaying(true);speechSynthesis.speak(u);};
+  const start=()=>{interrupted.current=false;setPaused(false);setQuiz(false);setResult('');setStep(0);speak(0);};
+  React.useImperativeHandle(ref,()=>({start}),[]);
+  const answer=ok=>{setResult(ok?'That’s right! The hippocampus is a wonderful memory helper. I’m proud of your curiosity.':'That was a brave guess. The hippocampus helps with new memories. Let’s keep learning together.');};
+  if(!open)return <button onClick={()=>setOpen(true)} className="glass" style={{position:'absolute',zIndex:26,right:16,bottom:72,...pencilBtn(true)}}>🚀 Let’s fly with Nori</button>;
+  return <div className="glass" style={{position:'absolute',zIndex:26,right:16,bottom:72,width:270,padding:14,borderRadius:18}}>
+    {!quiz ? <React.Fragment><div className="eyebrow">Nori’s guided brain journey · {step+1} of {steps.length}</div><div style={{fontSize:18,fontWeight:800,margin:'6px 0'}}>{steps[step].title}</div><p style={{fontSize:12.5,lineHeight:1.45,color:'var(--ink-soft)',margin:'0 0 12px'}}>{playing?'Nori is flying to the next brain team. Follow along!':'We’ll fly, learn why each team matters, and finish with a tiny game.'}</p><div style={{display:'flex',gap:7}}>{playing?<button onClick={stop} style={pencilBtn(false)}>Pause Nori</button>:<button onClick={paused?()=>{interrupted.current=false;setPaused(false);speak(step);}:start} style={pencilBtn(true)}>{paused?'Keep flying':'Let’s fly!'}</button>}<button onClick={()=>{stop();setOpen(false);}} style={pencilBtn(false)}>Rest for now</button></div></React.Fragment> : <React.Fragment><div className="eyebrow">Nori’s little quiz</div><div style={{fontSize:17,fontWeight:800,margin:'6px 0'}}>Which helper saves new memories?</div>{!result?<div style={{display:'grid',gap:6}}><button onClick={()=>answer(false)} style={pencilBtn(false)}>The cerebellum</button><button onClick={()=>answer(true)} style={pencilBtn(true)}>The hippocampus</button><button onClick={()=>answer(false)} style={pencilBtn(false)}>The ventricle</button></div>:<div><p style={{fontSize:12.5,lineHeight:1.45,color:'var(--ink-soft)'}}>{result}</p><button onClick={start} style={pencilBtn(true)}>Explore again with Nori</button></div>}</React.Fragment>}
+  </div>;
+});
 
 function App() {
   const [t, setTweak] = useTweaks(TWEAK_DEFAULTS);
@@ -229,8 +264,10 @@ function App() {
   const [collapsed, setCollapsed] = React.useState(false);
   const [pos, setPos] = React.useState(() => { try { return JSON.parse(localStorage.getItem('ba_pos')) || { x: 16, y: 16 }; } catch (e) { return { x: 16, y: 16 }; } });
   const [hover, setHover] = React.useState(null); // {id, x, y}
+  const [noriLesson, setNoriLesson] = React.useState(null);
   const [hint, setHint] = React.useState(true);
   const [posterBusy, setPosterBusy] = React.useState(false);
+  const noriLessonRef = React.useRef(null);
   const [palVer, setPalVer] = React.useState(0);  // bumps when the color palette changes
   const palIdxRef = React.useRef(0);
   const [focusedId, setFocusedId] = React.useState(null); // which node the camera is focused on
@@ -697,7 +734,8 @@ function App() {
       <div className="stage" />
       <canvas ref={canvasRef} className="three" />
       <PencilLayer onReveal={() => applyPreset(PRESETS.find(p => p.id === 'deep'))} />
-      <NoriGuide selected={selNode} onReveal={() => applyPreset(PRESETS.find(p => p.id === 'deep'))} />
+      <NoriGuide selected={selNode} lesson={noriLesson} onStartJourney={() => noriLessonRef.current && noriLessonRef.current.start()} />
+      <NoriLesson ref={noriLessonRef} onView={(id) => applyPreset(PRESETS.find(p => p.id === id))} onState={setNoriLesson} />
 
       {/* corner toolbar: save poster · credits · shuffle palette · subsystem key */}
       <Legend groups={groups} layerOn={layerOn} onPoster={savePoster} posterBusy={posterBusy} onCopyLink={copyShareLink} onZoom={zoom} mobile={mobile}
