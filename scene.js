@@ -7,27 +7,39 @@
 (function () {
   const T = window.THREE;
 
-  // Warm specimen palette carried over from Organ Lab's original tissue view.
-  // Categories remain distinct for learning, but no longer read as clinical white.
+  // Natural post-mortem/anatomical-specimen colours. These deliberately avoid
+  // the candy palette used by diagrams: a real brain is mostly muted pink-grey,
+  // ivory white matter, dark red vessels, and softly translucent CSF.
   const PAL = Object.assign({}, (window.BRAIN && window.BRAIN.palette) || {}, {
-    cortex: '#d88978', white_matter: '#e6c9a9', deep_grey: '#b86676',
-    diencephalon: '#c87891', brainstem: '#bd765d', cerebellum: '#c66f5d',
-    ventricles: '#7a9bb5', arteries: '#b94e55', veins_sinuses: '#6f809e',
-    cranial_nerves: '#c6a35c', meninges_dura: '#d2a18d', tracts: '#b68c72'
+    cortex: '#a96d66', white_matter: '#d5c8ad', deep_grey: '#846966',
+    diencephalon: '#946f6d', brainstem: '#9e6759', cerebellum: '#a95f54',
+    ventricles: '#536979', arteries: '#8d302d', veins_sinuses: '#4d4d5d',
+    cranial_nerves: '#c4ab82', meninges_dura: '#bda398', tracts: '#b69f8a'
   });
   const col = (c, fb) => new T.Color(PAL[c] || fb || '#cccccc');
   // per-subsystem self-illumination so hues stay vivid on the dark stage
   const CAT_EMISS = {
-    cortex: 0.05, white_matter: 0.16, deep_grey: 0.44, diencephalon: 0.42, brainstem: 0.22,
-    cerebellum: 0.12, ventricles: 0.54, arteries: 0.6, veins_sinuses: 0.5, cranial_nerves: 0.54, meninges_dura: 0.06,
-    tracts: 0.5,
+    cortex: 0.012, white_matter: 0.015, deep_grey: 0.02, diencephalon: 0.02, brainstem: 0.018,
+    cerebellum: 0.014, ventricles: 0.035, arteries: 0.055, veins_sinuses: 0.035, cranial_nerves: 0.025, meninges_dura: 0.01,
+    tracts: 0.018,
   };
   // structures kept translucent even at full layer opacity (you see through them)
   const MAX_OPACITY = { meninges_dura: 0.34, ventricles: 0.9 };
   const VESSEL = new Set(['arteries', 'veins_sinuses', 'cranial_nerves', 'tracts']);
+  // A gentle perfusion tint used only while a lesson is framing a structure.
+  // It stays close to the specimen palette instead of turning a brain region neon.
+  const LIVING_TINT = new T.Color(0xbf6259);
   // tone down the very light masses so the cortex doesn't read as neon-white on the dark stage
-  const CAT_SHADE = { cortex: 0.62, white_matter: 0.8 };
+  const CAT_SHADE = { cortex: 0.78, white_matter: 0.88 };
   function shade(cat, hex) { const c = new T.Color(hex || '#cccccc'); if (CAT_SHADE[cat]) c.multiplyScalar(CAT_SHADE[cat]); return c; }
+  function tissueTone(cat, hex, seed) {
+    const c = shade(cat, hex);
+    // Individual gyri and nuclei are not perfectly uniform. This slight, stable
+    // variation gives the segmented model the subtle irregularity of real tissue.
+    const v = ((Math.sin((seed + 1) * 91.31) + 1) * 0.5 - 0.5);
+    if (!VESSEL.has(cat) && cat !== 'ventricles') c.offsetHSL(v * 0.010, v * 0.025, v * 0.055);
+    return c;
+  }
 
   function extras(o) {
     if (o.userData && o.userData.bx_cat != null) return o.userData;
@@ -50,15 +62,20 @@
     const scene = new T.Scene();
     const camera = new T.PerspectiveCamera(38, 1, 0.01, 200);
 
-    // lights - soft clinical key + cool/warm rims for the "designed" stage
-    scene.add(new T.HemisphereLight(0xc6d2ff, 0x14171f, 0.5));
-    const key = new T.DirectionalLight(0xffffff, 1.05); key.position.set(4, 6.5, 7); scene.add(key);
-    const fill = new T.DirectionalLight(0xaebfff, 0.34); fill.position.set(-6, 1, 3); scene.add(fill);
-    const rim = new T.DirectionalLight(0x8ee0ff, 0.8); rim.position.set(-3, 3, -8); scene.add(rim);
-    const rim2 = new T.DirectionalLight(0xff9bb6, 0.3); rim2.position.set(5, -2, -6); scene.add(rim2);
+    // Neutral, warm clinical lighting shows tissue rather than colour-coding it.
+    scene.add(new T.HemisphereLight(0xf0e5dc, 0x191516, 0.58));
+    const key = new T.DirectionalLight(0xfff3e9, 1.18); key.position.set(4, 6.5, 7); scene.add(key);
+    const fill = new T.DirectionalLight(0xc8aaa1, 0.26); fill.position.set(-6, 1, 3); scene.add(fill);
+    const rim = new T.DirectionalLight(0xe9aa99, 0.46); rim.position.set(-3, 3, -8); scene.add(rim);
+    const rim2 = new T.DirectionalLight(0x7a4a45, 0.16); rim2.position.set(5, -2, -6); scene.add(rim2);
 
     const root = new T.Group(); root.rotation.y = -0.25; scene.add(root);
     const model = new T.Group(); root.add(model);   // holds the centered/scaled gltf
+    // A localized, soft perfusion light makes the anatomy Nori is discussing feel
+    // alive without drawing particles or symbols over the real specimen.
+    const livingFX = new T.Group(); model.add(livingFX);
+    const vitalityLight = new T.PointLight(0xffb08d, 0, 7, 2);
+    livingFX.add(vitalityLight);
 
     // logical category registry (we never reparent gltf meshes - keep transforms)
     const cats = {};                       // cat -> { want, targetOpacity, meshes[] }
@@ -82,19 +99,22 @@
         const cat = ex.bx_cat || 'other';
         const id = ex.bx_id != null ? ex.bx_id : null;
         const side = ex.bx_side || 'median';
-        const base = shade(cat, PAL[cat]);
+        const base = tissueTone(cat, PAL[cat], allMeshes.length);
         const be = CAT_EMISS[cat] != null ? CAT_EMISS[cat] : 0.06;
-        const mat = new T.MeshStandardMaterial({
+        const mat = new T.MeshPhysicalMaterial({
           color: base.clone(),
-          roughness: VESSEL.has(cat) ? 0.5 : 0.82,
+          // Soft moisture creates the narrow highlights found on real exposed tissue.
+          roughness: VESSEL.has(cat) ? 0.22 : (cat === 'cortex' ? 0.38 : 0.46),
           metalness: 0.0,
+          clearcoat: VESSEL.has(cat) ? 0.42 : 0.20,
+          clearcoatRoughness: VESSEL.has(cat) ? 0.18 : 0.42,
           transparent: true, opacity: 1,
           emissive: base.clone().multiplyScalar(be),
           side: cat === 'meninges_dura' ? T.DoubleSide : T.FrontSide,
           depthWrite: true,
         });
         o.material = mat;
-        o.userData = { cat, side, nodeId: id, baseColor: base.clone(), baseEmiss: be,
+        o.userData = { cat, side, nodeId: id, baseColor: base.clone(), baseEmiss: be, baseScale: o.scale.clone(),
                        maxOpacity: MAX_OPACITY[cat] != null ? MAX_OPACITY[cat] : 1 };
         C(cat).meshes.push(o); allMeshes.push(o);
         if (id != null) { if (!meshById.has(id)) meshById.set(id, []); meshById.get(id).push(o); }
@@ -112,6 +132,7 @@
       gltf.scene.position.sub(center);                 // core center -> model origin
       const r = core.getBoundingSphere(new T.Sphere()).radius || 1;
       model.scale.setScalar(1.7 / r);                  // fit the design camera framing
+      modelBaseScale = model.scale.x;
       // anatomical upright: Z-Anatomy exports anterior toward +Z; face the camera
       model.rotation.y = Math.PI;
 
@@ -122,6 +143,7 @@
       isolate(req.isolate);
       setSubset(req.subset);
       if (req.selected != null) selectNode(req.selected); else clearSelect();
+      if (hiOn) rebuildVitalSignals([...hiActive]);
       snap();
       if (opts.onReady) opts.onReady();
     }, undefined, (err) => { console.error('[BrainScene] GLB load failed:', err); });
@@ -198,6 +220,34 @@
     let hiActive = new Set();   // nodeIds glowing now
     let hiSeen = new Set();     // nodeIds lit earlier in the pathway
     const GHOST_CATS = new Set(['cortex', 'cerebellum', 'brainstem']);
+    let vitalityGoal = 0, modelBaseScale = 1;
+
+    function clearVitalSignals() {
+      vitalityGoal = 0;
+    }
+
+    function rebuildVitalSignals(ids) {
+      clearVitalSignals();
+      if (!loaded || !ids || !ids.length) return;
+      const active = [];
+      ids.forEach(id => { const ms = meshById.get(id); if (ms) ms.forEach(m => active.push(m)); });
+      if (!active.length) return;
+      model.updateMatrixWorld(true);
+      const box = new T.Box3(); active.forEach(m => box.expandByObject(m));
+      const sphere = box.getBoundingSphere(new T.Sphere());
+      const localCenter = model.worldToLocal(sphere.center.clone());
+      const first = active[0].userData.baseColor || new T.Color(0xbf6259);
+      const tissueLight = first.clone().lerp(LIVING_TINT, 0.18);
+      vitalityLight.position.copy(localCenter);
+      vitalityLight.color.copy(tissueLight);
+      vitalityGoal = 1.05;
+    }
+
+    function updateVitalSignals(now, dt) {
+      const circulation = vitalityGoal ? (0.91 + 0.09 * Math.sin(now * 0.0021)) : 0;
+      const target = vitalityGoal * circulation;
+      vitalityLight.intensity += (target - vitalityLight.intensity) * (1 - Math.pow(0.001, dt));
+    }
     function pickAt(e) {
       const r = dom.getBoundingClientRect();
       ndc.x = ((e.clientX - r.left) / r.width) * 2 - 1;
@@ -290,8 +340,9 @@
       hiOn = true;
       hiActive = new Set(activeIds || []);
       hiSeen = new Set(seenIds || []);
+      rebuildVitalSignals(activeIds || []);
     }
-    function clearHighlight() { hiOn = false; hiActive = new Set(); hiSeen = new Set(); }
+    function clearHighlight() { hiOn = false; hiActive = new Set(); hiSeen = new Set(); clearVitalSignals(); }
     // frame a set of nodeIds (only the meshes currently shown by hemisphere)
     function frameNodes(ids, padScale) {
       const b = new T.Box3();
@@ -784,6 +835,14 @@
       target.lerp(tgtGoal, k);
       if (!renderer.xr.isPresenting) applyCamera();   // in VR the headset pose drives the camera
 
+      // When a lesson is pointing at a live brain team, the entire specimen has
+      // a very slow, small expansion — like a breathing organ, never a cartoon bounce.
+      if (loaded) {
+        const organBeat = 0.5 + 0.5 * Math.sin(now * 0.0021);
+        const swell = hiOn ? (0.002 + organBeat * 0.008) : 0;
+        model.scale.setScalar(modelBaseScale * (1 + swell));
+      }
+
       if (loaded && hiOn) {
         // ---- functional-system highlight pass ----
         const fade = 1 - Math.pow(0.0022, dt);
@@ -797,20 +856,25 @@
           let tgt;
           if (isActive) tgt = Math.min(cap, 1);
           else if (isSeen) tgt = Math.min(cap, 0.62);
-          else if (hemiOk && GHOST_CATS.has(ud.cat)) tgt = 0.05;   // faint context
+          else if (hemiOk && GHOST_CATS.has(ud.cat)) tgt = 0.15;   // visible anatomical context
           else tgt = 0;
           m.material.opacity += (tgt - m.material.opacity) * (isActive ? 1 : fade);
           m.material.depthWrite = m.material.opacity >= 0.98;
           m.visible = m.material.opacity > 0.012;
           m.material.color.copy(ud.baseColor);
           if (isActive) {
-            m.material.emissive.copy(ud.baseColor).multiplyScalar(Math.min(1.1, ud.baseEmiss * 2.4 + 0.30 + pulse * 0.22));
+            const life = 0.45 + pulse * 0.55;
+            m.material.color.lerp(LIVING_TINT, 0.045 + pulse * 0.035);
+            m.material.emissive.copy(ud.baseColor).lerp(LIVING_TINT, 0.10).multiplyScalar(Math.min(0.24, ud.baseEmiss * 2 + 0.07 + life * 0.09));
+            m.scale.copy(ud.baseScale).multiplyScalar(1 + life * 0.006);
             m.renderOrder = 3;
           } else if (isSeen) {
             m.material.emissive.copy(ud.baseColor).multiplyScalar(ud.baseEmiss + 0.05);
+            m.scale.copy(ud.baseScale);
             m.renderOrder = 1;
           } else {
             m.material.emissive.copy(ud.baseColor).multiplyScalar(ud.baseEmiss * 0.4);
+            m.scale.copy(ud.baseScale);
             m.renderOrder = 0;
           }
         });
@@ -842,9 +906,11 @@
             let e = m.userData.baseEmiss + (m === hovered ? (inVR ? 0.35 : 0.2) : 0);
             m.material.emissive.copy(m.userData.baseColor).multiplyScalar(e);
           }
+          m.scale.copy(m.userData.baseScale);
           m.renderOrder = isSel ? 2 : 0;
         });
       }
+      if (loaded) updateVitalSignals(now, dt);
       renderer.render(scene, camera);
     }
     renderer.setAnimationLoop(loop);   // setAnimationLoop (not rAF) so WebXR can drive the frame loop in VR
@@ -914,7 +980,7 @@
       selectNode, clearSelect, reset, frameSphere, snap, isolate, setSubset, zoom,
       setHighlight, clearHighlight, frameNodes,
       setAutoRotate, setExposure, setBackground, setPalette, capturePoster, vr, setVRInfo, setVRControls, setVRNarration,
-      dispose() { try { const s = renderer.xr.getSession(); if (s) s.end(); } catch (e) {} renderer.setAnimationLoop(null); ro.disconnect(); renderer.dispose(); },
+      dispose() { try { const s = renderer.xr.getSession(); if (s) s.end(); } catch (e) {} clearVitalSignals(); renderer.setAnimationLoop(null); ro.disconnect(); renderer.dispose(); },
     };
   }
 

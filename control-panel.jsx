@@ -129,15 +129,16 @@ function LearnMode({ completedSet, onOpenLesson }) {
 
 function ControlPanel(props) {
   const { pos, setPos, collapsed, setCollapsed } = props;
-  const dragRef = React.useRef(null);
   const [layersOpen, setLayersOpen] = React.useState(false);
-  const [viewsOpen, setViewsOpen] = React.useState(true);   // collapse presets to free space for results
+  const [detailsOpen, setDetailsOpen] = React.useState(false);
   const layersShown = layersOpen || !!props.q;   // a search always reveals the matched tree
-  // typing in search auto-collapses the cinematic views (results take the space);
-  // clearing it reopens them. Manual toggling still works while a query is active.
-  const hasSearch = !!props.search;
   const kidPresets = props.presets.filter(p => ['whole', 'vent', 'limbic', 'bgnuc'].includes(p.id));
-  React.useEffect(() => { setViewsOpen(!hasSearch); }, [hasSearch]);
+  const adventure = {
+    whole: { emoji: '🧠', title: 'Meet my brain', note: 'See the whole team', tint: '#fff0d2' },
+    vent: { emoji: '💧', title: 'Dive inside', note: 'Find the squishy water rooms', tint: '#dff6fb' },
+    limbic: { emoji: '💖', title: 'Feel & remember', note: 'Meet memory helpers', tint: '#ffe3ee' },
+    bgnuc: { emoji: '🕺', title: 'Move & groove', note: 'See movement helpers', tint: '#e9e3ff' },
+  };
 
   const startDrag = (e) => {
     if (e.target.closest('button') || e.target.closest('input')) return;
@@ -156,22 +157,21 @@ function ControlPanel(props) {
   // selection card takes that same spot, so we hide the controls behind it
   if (mobile && props.selectedId != null) return null;
   const containerStyle = mobile
-    ? { position: 'absolute', left: 8, right: 8, bottom: 8, maxHeight: '44vh', display: 'flex', flexDirection: 'column', overflow: 'hidden', zIndex: 20 }
-    : { position: 'absolute', left: pos.x, top: pos.y, width: 326,
-        height: collapsed ? undefined : 'min(760px, calc(100vh - 32px))', maxHeight: 'calc(100vh - 32px)',
+    ? { position: 'absolute', left: 10, right: 10, bottom: 10, maxHeight: '48vh', display: 'flex', flexDirection: 'column', overflow: 'hidden', zIndex: 20 }
+    : { position: 'absolute', left: pos.x, top: pos.y, width: 252,
+        maxHeight: 'min(620px, calc(100vh - 32px))',
         display: 'flex', flexDirection: 'column', overflow: 'hidden', zIndex: 20 };
   return (
-    <div className="glass glass-top-hi pop" style={containerStyle}>
-      {/* header (hidden on mobile - bottom sheet shows only the cinematic views) */}
+    <div className="glass glass-top-hi pop kid-control-panel" style={containerStyle}>
       {!mobile && (
-      <div onPointerDown={startDrag} className="noselect" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 12px 12px 14px', cursor: 'grab' }}>
-        <div style={{ width: 30, height: 30, borderRadius: 9, display: 'grid', placeItems: 'center', background: 'var(--ink)', color: '#fff', flex: '0 0 auto' }}>
-          <Icon name="brain" size={17} sw={1.6} />
+      <div onPointerDown={startDrag} className="noselect" style={{ display: 'flex', alignItems: 'center', gap: 9, padding: '11px 12px 9px 13px', cursor: 'grab' }}>
+        <div style={{ width: 33, height: 33, borderRadius: 12, display: 'grid', placeItems: 'center', background: 'linear-gradient(145deg,#ffcc70,#ff8fa3)', color: '#fff', flex: '0 0 auto', fontSize: 18, boxShadow: '0 4px 10px rgba(255,112,145,.25)' }}>
+          ✨
         </div>
-        <div style={{ flex: 1, lineHeight: 1.1, display: 'flex', alignItems: 'center' }}>
-          <div style={{ fontSize: 15.5, fontWeight: 800, letterSpacing: '-0.01em', color: 'var(--ink)' }}>Brain Explorer</div>
+        <div style={{ flex: 1, lineHeight: 1.1 }}>
+          <div style={{ fontSize: 15.5, fontWeight: 800, letterSpacing: '-0.02em', color: '#3c3154' }}>Brain Explorer</div>
+          <div style={{ fontSize: 10.5, fontWeight: 700, color: '#8b789d', marginTop: 3 }}>Pick a brain quest</div>
         </div>
-        <Icon name="grip" size={16} style={{ color: 'var(--ink-ghost)' }} />
         <IconBtn name={collapsed ? 'chevDown' : 'chevUp'} title={collapsed ? 'Expand' : 'Collapse'} onClick={() => setCollapsed(!collapsed)} />
       </div>
       )}
@@ -179,8 +179,7 @@ function ControlPanel(props) {
       {!collapsed && (
         <React.Fragment>
           <React.Fragment>
-          {/* search */}
-          {!mobile && (
+          {!mobile && detailsOpen && (
           <div style={{ padding: '0 12px 12px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 9, padding: '9px 11px', borderRadius: 11, background: 'var(--field)', border: '1px solid var(--hair)' }}>
               <Icon name="search" size={15} style={{ color: 'var(--ink-faint)', flex: '0 0 auto' }} />
@@ -202,8 +201,7 @@ function ControlPanel(props) {
           </div>
           )}
 
-          {/* hemisphere */}
-          {!mobile && (
+          {!mobile && detailsOpen && (
           <div style={{ padding: '0 12px 12px' }}>
             <div className="eyebrow" style={{ marginBottom: 7 }}>Hemisphere</div>
             <Segmented value={props.hemisphere} onChange={props.setHemisphere}
@@ -211,45 +209,36 @@ function ControlPanel(props) {
           </div>
           )}
 
-          {/* presets - collapsible on desktop so search results can take the space */}
-          <div style={{ padding: mobile ? '12px 12px' : '0 12px 12px' }}>
-            {mobile ? (
-            <div className="eyebrow" style={{ marginBottom: 8 }}>Pick something to explore</div>
-            ) : (
-              <button onClick={() => setViewsOpen(o => !o)} style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', border: 'none', background: 'transparent', cursor: 'pointer', padding: 0, marginBottom: viewsOpen ? 8 : 0 }}>
-                <span className="eyebrow" style={{ flex: 1, textAlign: 'left' }}>Pick something to explore</span>
-                <Icon name={viewsOpen ? 'chevUp' : 'chevDown'} size={14} style={{ color: 'var(--ink-ghost)' }} />
-              </button>
-            )}
-            {(mobile || viewsOpen) && (
+          <div style={{ padding: mobile ? '12px 12px 10px' : '0 12px 10px' }}>
+            <div style={{ fontSize: 13, fontWeight: 800, color: '#49385d', margin: '0 0 8px 2px' }}>Where shall we fly?</div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 7 }}>
               {kidPresets.map(p => {
                 const on = props.activePreset === p.id;
+                const a = adventure[p.id];
                 return (
-                  <button key={p.id} onClick={() => props.onPreset(p.id)} style={{
-                    display: 'flex', alignItems: 'center', gap: 7, padding: '8px 10px', borderRadius: 9, minWidth: 0,
-                    border: '1px solid ' + (on ? 'transparent' : 'var(--hair)'), cursor: 'pointer', textAlign: 'left',
-                    background: on ? 'var(--ink)' : 'rgba(255,255,255,0.5)', color: on ? '#fff' : 'var(--ink-soft)',
-                    fontFamily: 'var(--font)', fontSize: 12, fontWeight: 600, transition: 'all .15s',
+                  <button key={p.id} onClick={() => props.onPreset(p.id)} className="brain-adventure" style={{
+                    display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 2, padding: '10px 9px 9px', minWidth: 0,
+                    border: '2px solid ' + (on ? p.color : 'transparent'), cursor: 'pointer', textAlign: 'left', borderRadius: 14,
+                    background: on ? '#fff' : a.tint, color: '#49385d', fontFamily: 'var(--font)', transition: 'transform .15s, box-shadow .15s',
+                    boxShadow: on ? '0 5px 14px rgba(89,70,123,.22)' : 'none',
                   }}>
-                    <span style={{ width: 7, height: 7, borderRadius: 99, background: p.color || 'var(--accent)', flex: '0 0 auto' }} />
-                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.label}</span>
+                    <span style={{ fontSize: 20, lineHeight: 1 }}>{a.emoji}</span>
+                    <span style={{ fontSize: 11.5, fontWeight: 800, lineHeight: 1.12 }}>{a.title}</span>
+                    <span style={{ fontSize: 9.5, lineHeight: 1.18, color: '#806d8f' }}>{a.note}</span>
                   </button>
                 );
               })}
             </div>
-            )}
+            <div style={{ marginTop: 9, padding: '8px 9px', borderRadius: 11, background: '#fff6dc', color: '#795d28', fontSize: 10.5, fontWeight: 700, lineHeight: 1.35 }}>💫 Nori’s tip: tap a colorful brain part to discover its superpower.</div>
           </div>
 
-          {/* cortex opacity */}
-          {!mobile && (
+          {!mobile && detailsOpen && (
           <div style={{ padding: '0 14px 14px' }}>
-            <Slider label="Peek inside the brain" value={props.cortexOpacity} onChange={props.setCortexOpacity} color="var(--c-cortex)" />
+            <Slider label="Make the outside see-through" value={props.cortexOpacity} onChange={props.setCortexOpacity} color="var(--c-cortex)" />
           </div>
           )}
 
-          {/* layers header - collapsed by default so presets stay the spotlight */}
-          {!mobile && (
+          {!mobile && detailsOpen && (
           <div style={{ display: 'flex', alignItems: 'center', padding: '0 14px 8px', gap: 8 }}>
             <button onClick={() => setLayersOpen(o => !o)} style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 8, border: 'none', background: 'transparent', cursor: 'pointer', padding: 0 }}>
               <Icon name="layers" size={13} style={{ color: 'var(--ink-faint)' }} />
@@ -261,23 +250,16 @@ function ControlPanel(props) {
           </div>
           )}
 
-          {/* tree */}
-          {!mobile && layersShown && (
+          {!mobile && detailsOpen && layersShown && (
             <div className="scroll" style={{ overflowY: 'auto', padding: '0 8px 8px', flex: 1, minHeight: 120 }}>
               <LayersTree {...props} />
             </div>
           )}
 
-          {/* spacer so the footer sits at the bottom (matches Systems/Learn height) */}
-          {!mobile && !layersShown && <div style={{ flex: 1, minHeight: 0 }} />}
-
-          {/* footer */}
           {!mobile && (
-          <div style={{ display: 'flex', gap: 8, padding: '10px 12px', borderTop: '1px solid var(--hair-2)' }}>
-            <button onClick={props.onReset} style={footBtn}><Icon name="reset" size={14} /> Reset view</button>
-            {props.isolated
-              ? <button onClick={props.onClearIsolate} style={{ ...footBtn, background: 'var(--accent)', color: '#fff', border: '1px solid transparent' }}><Icon name="isolate" size={14} /> Exit isolate</button>
-              : <button onClick={props.onIsolateMatches} disabled={!props.canIsolate} style={{ ...footBtn, opacity: props.canIsolate ? 1 : 0.4 }}><Icon name="isolate" size={14} /> Isolate</button>}
+          <div style={{ display: 'flex', gap: 7, padding: '2px 12px 11px' }}>
+            <button onClick={() => setDetailsOpen(o => !o)} style={{ ...footBtn, fontSize: 10.5, padding: '7px', background: detailsOpen ? '#eee8fb' : 'rgba(255,255,255,.65)' }}>{detailsOpen ? 'Hide explorer tools' : '🔎 Grown-up explorer tools'}</button>
+            <button onClick={props.onReset} style={{ ...footBtn, flex: '0 0 auto', padding: '7px 9px', fontSize: 10.5 }} title="Start the brain view over"><Icon name="reset" size={13} /> Again</button>
           </div>
           )}
           </React.Fragment>

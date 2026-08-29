@@ -65,7 +65,7 @@ const TWEAK_DEFAULTS = /*EDITMODE-BEGIN*/{
 }/*EDITMODE-END*/;
 
 const STAGES = {
-  'deep blue':  ['#1a2236', '#0c1018', '#06080d', '#E9EDF6', '#9aa6bd'],
+  'deep blue':  ['#5660a7', '#252d60', '#101534', '#F7F3FF', '#c2c8ec'],
   'charcoal':   ['#26262b', '#141417', '#08080a', '#ECECEE', '#9b9ba3'],
   'clinical':   ['#dfe6f0', '#c4cedd', '#aebccf', '#1a2030', '#5a667a'],
 };
@@ -102,12 +102,12 @@ function PencilLayer({ onReveal }) {
     <canvas ref={canvasRef} onPointerDown={down} onPointerMove={draw} onPointerUp={up} onPointerCancel={up}
       style={{position:'fixed',inset:0,zIndex:24,pointerEvents:tool==='notes'?'auto':'none',touchAction:'none'}} />
     <div className="glass" style={{position:'absolute',zIndex:25,right:16,top:16,display:'flex',gap:6,padding:6,borderRadius:16}}>
-      <button onClick={()=>choose('explore')} style={pencilBtn(tool==='explore')}>Explore</button>
-      <button onClick={()=>choose('cut')} style={pencilBtn(tool==='cut')}>✨ Peek inside</button>
-      <button onClick={()=>choose('notes')} style={pencilBtn(tool==='notes')}>✎ My notes</button>
+      <button onClick={()=>choose('explore')} style={pencilBtn(tool==='explore')}>👆 Explore</button>
+      <button onClick={()=>choose('cut')} style={pencilBtn(tool==='cut')}>✂️ Peek inside</button>
+      <button onClick={()=>choose('notes')} style={pencilBtn(tool==='notes')}>✏️ Doodle</button>
       {tool==='notes' && <button onClick={()=>canvasRef.current.getContext('2d').clearRect(0,0,canvasRef.current.width,canvasRef.current.height)} style={pencilBtn(false)}>Clear</button>}
     </div>
-    {tool==='notes' && <div style={{position:'absolute',zIndex:25,top:72,right:16,padding:'7px 10px',borderRadius:10,background:'rgba(8,11,18,.72)',color:'#fff',fontSize:12,fontWeight:700}}>Your ideas belong here — draw or write</div>}
+    {tool==='notes' && <div style={{position:'absolute',zIndex:25,top:72,right:16,padding:'7px 10px',borderRadius:10,background:'rgba(72,48,108,.86)',color:'#fff',fontSize:12,fontWeight:700}}>Your big ideas belong here — doodle away!</div>}
   </React.Fragment>;
 }
 const pencilBtn = on => ({border:'none',borderRadius:11,padding:'9px 11px',fontFamily:'var(--font)',fontSize:12,fontWeight:800,cursor:'pointer',background:on?'var(--accent)':'transparent',color:on?'#fff':'var(--ink-soft)'});
@@ -189,30 +189,134 @@ function NoriGuide({ selected, lesson, onStartJourney }) {
   </div>;
 }
 
-const NoriLesson = React.forwardRef(function NoriLesson({ onView, onState }, ref) {
+const NoriLesson = React.forwardRef(function NoriLesson({ onView, onState, onHighlight, onQuestTour }, ref) {
   const steps=[
     {view:'whole',title:'Welcome to your brain!',bubble:'Your brain is your brilliant helper team!',spot:{left:'66%',top:'24%'},say:'Hi there! Welcome to your very own brain. I’m Nori. Your brain is your body’s amazing helper team: it helps you breathe, move, learn, remember, imagine, and feel. Let’s fly together and meet the teams inside!'},
-    {view:'whole',title:'The wrinkly thinking team',bubble:'These wrinkles help you think big thoughts!',spot:{left:'62%',top:'32%'},say:'First, look at this wrinkly outer layer. It is called the cortex. All those folds let lots of brain cells fit into a small space. This team helps you notice the world, use words, make plans, and have wonderful ideas.'},
-    {view:'whole',title:'Plan, listen, and see',bubble:'Different spots are brilliant at different jobs!',spot:{left:'71%',top:'42%'},say:'Let’s fly around the outside. The front helps you plan and make choices. The sides help with sounds and words. The back helps your eyes turn light into pictures. Your brain teams pass messages to one another so you can understand what is happening.'},
-    {view:'vent',title:'The brain’s cushiony water',bubble:'These blue rooms keep your brain cozy and safe.',spot:{left:'50%',top:'46%'},say:'Now we can peek inside. These blue spaces are called ventricles. They hold a special clear fluid that cushions your brain, a bit like a soft water pillow. Your brain needs protection because it works so hard all day.'},
-    {view:'limbic',title:'Memory and feeling helpers',bubble:'A tiny memory helper saves special moments.',spot:{left:'54%',top:'51%'},say:'Here are some memory and feeling helpers. The hippocampus is shaped a little like a seahorse and helps save new memories, like a fun day at school. Another helper notices big feelings. Every feeling is a message, and it is always okay to notice how you feel.'},
-    {view:'deep',title:'The message station',bubble:'The thalamus sends messages to the right place!',spot:{left:'48%',top:'48%'},say:'Deep inside is a busy message station called the thalamus. It helps important information, like sounds, touches, and things you see, travel to the brain teams that need it. It is a little like a kind traffic guide for messages.'},
-    {view:'bgnuc',title:'Your movement helpers',bubble:'These helpers make dancing, drawing, and running smoother!',spot:{left:'55%',top:'58%'},say:'These movement helpers work together when you walk, dance, draw, or kick a ball. They help your body begin a movement, keep it smooth, and stop at the right time. Your brain helps every wiggle become a choice.'},
-    {view:'whole',title:'Your always-on helper',bubble:'Your brain helps you even while you rest.',spot:{left:'52%',top:'66%'},say:'Down near the bottom, the brainstem helps with important jobs that happen without you needing to remember, like breathing and keeping your heart beating. Even when you sleep, your brain is caring for you.'},
+    {view:'whole',title:'The wrinkly thinking team',look:'wrinkly thinking blanket',highlight:{categories:['cortex']},bubble:'These wrinkles help you think big thoughts!',spot:{left:'62%',top:'32%'},say:'First, look at this wrinkly outer layer. It is called the cortex. All those folds let lots of brain cells fit into a small space. This team helps you notice the world, use words, make plans, and have wonderful ideas.'},
+    {view:'whole',title:'Plan, listen, and see',look:'planning, listening, and seeing spots',highlight:{regions:['Frontal lobe','Temporal lobe','Occipital lobe']},bubble:'Different spots are brilliant at different jobs!',spot:{left:'71%',top:'42%'},say:'Let’s fly around the outside. The front helps you plan and make choices. The sides help with sounds and words. The back helps your eyes turn light into pictures. Your brain teams pass messages to one another so you can understand what is happening.'},
+    {view:'vent',title:'The brain’s cushiony water',look:'blue water rooms',highlight:{categories:['ventricles']},bubble:'These blue rooms keep your brain cozy and safe.',spot:{left:'50%',top:'46%'},say:'Now we can peek inside. These blue spaces are called ventricles. They hold a special clear fluid that cushions your brain, a bit like a soft water pillow. Your brain needs protection because it works so hard all day.'},
+    {view:'limbic',title:'Memory and feeling helpers',look:'memory and feeling helpers',highlight:{labels:['Hippocampus','Amygdaloid body','Fornix','Mamillary body']},bubble:'A tiny memory helper saves special moments.',spot:{left:'54%',top:'51%'},say:'Here are some memory and feeling helpers. The hippocampus is shaped a little like a seahorse and helps save new memories, like a fun day at school. Another helper notices big feelings. Every feeling is a message, and it is always okay to notice how you feel.'},
+    {view:'deep',title:'The message station',look:'thalamus message station',highlight:{parents:['Thalamus'],labels:['Thalamus']},bubble:'The thalamus sends messages to the right place!',spot:{left:'48%',top:'48%'},say:'Deep inside is a busy message station called the thalamus. It helps important information, like sounds, touches, and things you see, travel to the brain teams that need it. It is a little like a kind traffic guide for messages.'},
+    {view:'bgnuc',title:'Your movement helpers',look:'movement helpers',highlight:{labels:['Caudate nucleus','Putamen','Globus pallidus external','Globus pallidus internal','Subthalamic nucleus','Substantia nigra']},bubble:'These helpers make dancing, drawing, and running smoother!',spot:{left:'55%',top:'58%'},say:'These movement helpers work together when you walk, dance, draw, or kick a ball. They help your body begin a movement, keep it smooth, and stop at the right time. Your brain helps every wiggle become a choice.'},
+    {view:'whole',title:'Your always-on helper',look:'always-on brainstem',highlight:{categories:['brainstem']},bubble:'Your brain helps you even while you rest.',spot:{left:'52%',top:'66%'},say:'Down near the bottom, the brainstem helps with important jobs that happen without you needing to remember, like breathing and keeping your heart beating. Even when you sleep, your brain is caring for you.'},
     {view:'whole',title:'One amazing team',bubble:'Your brain teams work together just for you!',spot:{left:'66%',top:'24%'},say:'You did it! Your brain has many special teams, and they work together every day to help you be you. You can pause, ask questions, and explore any part again. Now let’s play a tiny brain game together!'},
   ];
   const [open,setOpen]=React.useState(false),[playing,setPlaying]=React.useState(false),[step,setStep]=React.useState(0),[paused,setPaused]=React.useState(false),[quiz,setQuiz]=React.useState(false),[result,setResult]=React.useState(''); const interrupted=React.useRef(false);
   React.useEffect(()=>{ if(onState)onState(open && playing && !quiz ? {title:steps[step].title,say:steps[step].bubble,spot:steps[step].spot,playing:true} : null); },[open,playing,quiz,step]);
   const stop=()=>{interrupted.current=true;if('speechSynthesis'in window)speechSynthesis.cancel();setPlaying(false);setPaused(true);};
-  const speak=i=>{const s=steps[i];onView(s.view);if(!('speechSynthesis'in window)){setPlaying(false);return;} speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(s.say);u.rate=.86;u.pitch=1.08;u.onend=()=>{if(interrupted.current){setPlaying(false);return;}if(i<steps.length-1){setStep(i+1);speak(i+1);}else{setPlaying(false);setQuiz(true);}};setPlaying(true);speechSynthesis.speak(u);};
-  const start=()=>{interrupted.current=false;setPaused(false);setQuiz(false);setResult('');setStep(0);speak(0);};
+  const speak=i=>{const s=steps[i];onView(s.view);if(onHighlight)onHighlight(s.highlight||null);if(!('speechSynthesis'in window)){setPlaying(false);return;} speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(s.say);u.rate=.86;u.pitch=1.08;u.onend=()=>{if(interrupted.current){setPlaying(false);return;}if(i<steps.length-1){setStep(i+1);speak(i+1);}else{setPlaying(false);setQuiz(true);if(onHighlight)onHighlight({labels:['Hippocampus']});}};setPlaying(true);speechSynthesis.speak(u);};
+  const start=()=>{interrupted.current=false;setOpen(true);setPaused(false);setQuiz(false);setResult('');setStep(0);speak(0);};
   React.useImperativeHandle(ref,()=>({start}),[]);
-  const answer=ok=>{setResult(ok?'That’s right! The hippocampus is a wonderful memory helper. I’m proud of your curiosity.':'That was a brave guess. The hippocampus helps with new memories. Let’s keep learning together.');};
+  const answer=ok=>{ if (result) return; if (onQuestTour) onQuestTour(ok); setResult(ok?'That’s right! The hippocampus is a wonderful memory helper. I’m proud of your curiosity.':'That was a brave guess. The hippocampus helps with new memories. Let’s try that brain check again when you are ready.');};
   if(!open)return <button onClick={()=>setOpen(true)} className="glass" style={{position:'absolute',zIndex:26,right:16,bottom:72,...pencilBtn(true)}}>🚀 Let’s fly with Nori</button>;
   return <div className="glass" style={{position:'absolute',zIndex:26,right:16,bottom:72,width:270,padding:14,borderRadius:18}}>
-    {!quiz ? <React.Fragment><div className="eyebrow">Nori’s guided brain journey · {step+1} of {steps.length}</div><div style={{fontSize:18,fontWeight:800,margin:'6px 0'}}>{steps[step].title}</div><p style={{fontSize:12.5,lineHeight:1.45,color:'var(--ink-soft)',margin:'0 0 12px'}}>{playing?'Nori is flying to the next brain team. Follow along!':'We’ll fly, learn why each team matters, and finish with a tiny game.'}</p><div style={{display:'flex',gap:7}}>{playing?<button onClick={stop} style={pencilBtn(false)}>Pause Nori</button>:<button onClick={paused?()=>{interrupted.current=false;setPaused(false);speak(step);}:start} style={pencilBtn(true)}>{paused?'Keep flying':'Let’s fly!'}</button>}<button onClick={()=>{stop();setOpen(false);}} style={pencilBtn(false)}>Rest for now</button></div></React.Fragment> : <React.Fragment><div className="eyebrow">Nori’s little quiz</div><div style={{fontSize:17,fontWeight:800,margin:'6px 0'}}>Which helper saves new memories?</div>{!result?<div style={{display:'grid',gap:6}}><button onClick={()=>answer(false)} style={pencilBtn(false)}>The cerebellum</button><button onClick={()=>answer(true)} style={pencilBtn(true)}>The hippocampus</button><button onClick={()=>answer(false)} style={pencilBtn(false)}>The ventricle</button></div>:<div><p style={{fontSize:12.5,lineHeight:1.45,color:'var(--ink-soft)'}}>{result}</p><button onClick={start} style={pencilBtn(true)}>Explore again with Nori</button></div>}</React.Fragment>}
+    {!quiz ? <React.Fragment><div className="eyebrow">Nori’s guided brain journey · {step+1} of {steps.length}</div><div style={{fontSize:18,fontWeight:800,margin:'6px 0'}}>{steps[step].title}</div><p style={{fontSize:12.5,lineHeight:1.45,color:'var(--ink-soft)',margin:'0 0 8px'}}>{playing?'Nori is flying to the next brain team. Follow along!':'We’ll fly, learn why each team matters, and finish with a Brain Quest check-in.'}</p>{playing&&steps[step].look&&<div style={{margin:'0 0 10px',padding:'7px 8px',borderRadius:10,background:'#fff2cf',color:'#78571c',fontSize:11,fontWeight:800}}>✨ Look — the {steps[step].look} is glowing and sending tiny signals!</div>}<div style={{display:'flex',gap:7}}>{playing?<button onClick={stop} style={pencilBtn(false)}>Pause Nori</button>:<button onClick={paused?()=>{interrupted.current=false;setPaused(false);speak(step);}:start} style={pencilBtn(true)}>{paused?'Keep flying':'Let’s fly!'}</button>}<button onClick={()=>{stop();if(onHighlight)onHighlight(null);setOpen(false);}} style={pencilBtn(false)}>Rest for now</button></div></React.Fragment> : <React.Fragment><div className="eyebrow">Nori’s Brain Quest check-in</div><div style={{fontSize:17,fontWeight:800,margin:'6px 0'}}>Which helper saves new memories?</div>{!result?<div style={{display:'grid',gap:6}}><button onClick={()=>answer(false)} style={pencilBtn(false)}>The cerebellum</button><button onClick={()=>answer(true)} style={pencilBtn(true)}>The hippocampus</button><button onClick={()=>answer(false)} style={pencilBtn(false)}>The ventricle</button></div>:<div><p style={{fontSize:12.5,lineHeight:1.45,color:'var(--ink-soft)'}}>{result}</p><div style={{display:'flex',gap:7,flexWrap:'wrap'}}><button onClick={()=>setResult('')} style={pencilBtn(true)}>Try that question again</button><button onClick={start} style={pencilBtn(false)}>Explore again with Nori</button></div></div>}</React.Fragment>}
   </div>;
 });
+
+/* --------------------------------------------------------------------------
+   Family Brain Quest
+   The browser keeps this small, family-approved plan on this device only. It
+   celebrates learning without pretending it can grant access to another app.
+   -------------------------------------------------------------------------- */
+const QUEST_STORAGE = 'brain_explorer_family_quest_v1';
+const EMPTY_QUEST = { onboarded: false, childName: '', reward: 'Roblox time · up to 1 hour', stars: 0, missions: {}, rewardGiven: false };
+
+function loadFamilyQuest() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(QUEST_STORAGE) || 'null');
+    return saved && typeof saved === 'object' ? { ...EMPTY_QUEST, ...saved, missions: saved.missions || {} } : EMPTY_QUEST;
+  } catch (e) { return EMPTY_QUEST; }
+}
+
+function YayaOnboarding({ onComplete, mobile }) {
+  const [step, setStep] = React.useState(0);
+  const [kidName, setKidName] = React.useState('');
+  const [reward, setReward] = React.useState('Roblox time · up to 1 hour');
+  const [grownupAgree, setGrownupAgree] = React.useState(false);
+  const [kidAgree, setKidAgree] = React.useState(false);
+  const yayaWords = [
+    'Hi! I’m Yaya. Let’s make a tiny family plan before our brain adventure. A grown-up and a kid get to choose the reward together.',
+    'Wonderful. Pick a reward that feels kind and possible for your family. The grown-up is always the one who decides when it happens.',
+    'Our quest is simple: explore, answer check-in questions, and celebrate trying your best. When the stars are ready, tell your grown-up!'
+  ];
+  const sayYaya = () => {
+    if (!('speechSynthesis' in window)) return;
+    const voices = speechSynthesis.getVoices();
+    const warm = voices.find(v => /samantha|ava|karen|moira|serena|female|natural/i.test(v.name) && /^en/i.test(v.lang)) || voices.find(v => /^en/i.test(v.lang));
+    speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(yayaWords[step]);
+    if (warm) utterance.voice = warm;
+    utterance.rate = .88; utterance.pitch = 1.12;
+    speechSynthesis.speak(utterance);
+  };
+  const rewardChoices = [
+    { label: 'Roblox time · up to 1 hour', icon: '🎮', note: 'A parent-approved game-time bonus' },
+    { label: 'Choose a family activity', icon: '🧩', note: 'A game, walk, snack, or cozy activity' },
+    { label: 'A family surprise', icon: '🎈', note: 'You decide together later' },
+  ];
+  const shell = mobile
+    ? { left: 10, right: 10, top: 10, bottom: 10, padding: '22px 18px', overflowY: 'auto' }
+    : { left: '50%', top: '50%', transform: 'translate(-50%,-50%)', width: 'min(560px, calc(100vw - 40px))', padding: '28px 30px' };
+  return <div style={{ position: 'fixed', inset: 0, zIndex: 90, background: 'rgba(19,18,38,.62)', backdropFilter: 'blur(10px)', display: 'grid', placeItems: 'center', padding: 10 }}>
+    <section className="glass pop" style={{ ...shell, borderRadius: 26, boxShadow: '0 24px 70px rgba(16,12,38,.38)' }} aria-label="Family Brain Quest agreement">
+      <div style={{ display: 'flex', alignItems: 'center', gap: 13, marginBottom: 16 }}>
+        <div style={{ width: 56, height: 56, borderRadius: 20, display: 'grid', placeItems: 'center', flex: '0 0 auto', fontSize: 29, background: 'linear-gradient(145deg,#8d79ff,#ff9cb3)', boxShadow: '0 8px 18px rgba(115,88,202,.28)' }}>🦉</div>
+        <div style={{ flex: 1 }}><div className="eyebrow">Family Brain Quest · {step + 1} of 3</div><div style={{ fontSize: 21, fontWeight: 850, letterSpacing: '-.03em', color: '#3b3155', marginTop: 3 }}>Yaya is here to plan!</div></div>
+        <button onClick={sayYaya} style={{ ...pencilBtn(false), border: '1px solid var(--hair)', flex: '0 0 auto' }} aria-label="Hear Yaya speak">🔊 Hear Yaya</button>
+      </div>
+      <div style={{ padding: '12px 14px', borderRadius: 15, background: '#fff3cc', color: '#6e5423', fontSize: 13.5, fontWeight: 700, lineHeight: 1.45, marginBottom: 20 }}>“{yayaWords[step]}”</div>
+      {step === 0 && <React.Fragment>
+        <h2 style={{ margin: '0 0 8px', fontSize: 25, lineHeight: 1.12, letterSpacing: '-.035em', color: '#3b3155' }}>A quest we choose together</h2>
+        <p style={{ margin: '0 0 16px', color: 'var(--ink-soft)', fontSize: 14, lineHeight: 1.52 }}>Grown-up, please sit with your explorer for this quick promise. We’ll learn first, celebrate effort, and keep the reward choice in your hands.</p>
+        <label style={{ display: 'grid', gap: 6, marginBottom: 18, fontSize: 12.5, fontWeight: 800, color: '#55456a' }}>Explorer’s name <span style={{ fontWeight: 500, color: 'var(--ink-faint)' }}>(optional)</span>
+          <input value={kidName} onChange={e => setKidName(e.target.value.slice(0, 24))} placeholder="What should Yaya call you?" style={{ border: '1px solid var(--hair)', borderRadius: 12, padding: '11px 12px', fontFamily: 'var(--font)', fontSize: 15, color: 'var(--ink)', outlineColor: 'var(--accent)' }} />
+        </label>
+        <button onClick={() => setStep(1)} style={{ ...pencilBtn(true), width: '100%', padding: '13px', fontSize: 14.5 }}>Grown-up and explorer, let’s choose</button>
+      </React.Fragment>}
+      {step === 1 && <React.Fragment>
+        <h2 style={{ margin: '0 0 8px', fontSize: 24, lineHeight: 1.12, letterSpacing: '-.035em', color: '#3b3155' }}>What will we celebrate?</h2>
+        <p style={{ margin: '0 0 15px', color: 'var(--ink-soft)', fontSize: 13.5, lineHeight: 1.5 }}>Pick one together. This is a family promise, not an automatic unlock.</p>
+        <div style={{ display: 'grid', gap: 9, marginBottom: 18 }}>{rewardChoices.map(choice => <button key={choice.label} onClick={() => setReward(choice.label)} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 13px', textAlign: 'left', borderRadius: 14, cursor: 'pointer', border: '2px solid ' + (reward === choice.label ? 'var(--accent)' : 'var(--hair)'), background: reward === choice.label ? '#f0edff' : 'rgba(255,255,255,.58)', fontFamily: 'var(--font)', color: '#443653' }}><span style={{ fontSize: 25 }}>{choice.icon}</span><span style={{ flex: 1 }}><span style={{ display: 'block', fontSize: 14, fontWeight: 850 }}>{choice.label}</span><span style={{ display: 'block', fontSize: 11.5, color: '#7c6e8c', marginTop: 2 }}>{choice.note}</span></span><span>{reward === choice.label ? '✓' : ''}</span></button>)}</div>
+        <div style={{ display: 'flex', gap: 8 }}><button onClick={() => setStep(0)} style={{ ...pencilBtn(false), border: '1px solid var(--hair)' }}>Back</button><button onClick={() => setStep(2)} style={{ ...pencilBtn(true), flex: 1, padding: '12px' }}>This is our reward</button></div>
+      </React.Fragment>}
+      {step === 2 && <React.Fragment>
+        <h2 style={{ margin: '0 0 8px', fontSize: 24, lineHeight: 1.12, letterSpacing: '-.035em', color: '#3b3155' }}>Our kind learning promise</h2>
+        <div style={{ padding: '13px 14px', borderRadius: 15, background: '#eef8ea', border: '1px solid #cce7c2', marginBottom: 14, color: '#375d36', fontSize: 13.5, lineHeight: 1.48 }}><b>{kidName || 'Our explorer'}</b> will finish the guided brain tour, try the check-in questions, and ask for help when needed. When the quest is ready, a grown-up will decide when to give <b>{reward}</b>.</div>
+        <label style={{ display: 'flex', alignItems: 'flex-start', gap: 9, padding: '9px 2px', cursor: 'pointer', fontSize: 12.5, lineHeight: 1.4, color: 'var(--ink-soft)' }}><input type="checkbox" checked={grownupAgree} onChange={e => setGrownupAgree(e.target.checked)} style={{ marginTop: 2, accentColor: 'var(--accent)' }} /><span><b style={{ color: 'var(--ink)' }}>Grown-up agrees:</b> I’ll choose if and when the reward happens after we celebrate learning together.</span></label>
+        <button onClick={() => setKidAgree(v => !v)} style={{ width: '100%', margin: '8px 0 17px', padding: '11px', borderRadius: 12, border: '2px solid ' + (kidAgree ? '#6bb87d' : 'var(--hair)'), background: kidAgree ? '#edf8ef' : 'rgba(255,255,255,.55)', color: kidAgree ? '#32633f' : '#5e506c', fontFamily: 'var(--font)', fontSize: 13, fontWeight: 800, cursor: 'pointer' }}>{kidAgree ? '✓ Explorer agrees to give it a try!' : 'Explorer: I’ll give my brain a try!'}</button>
+        <p style={{ margin: '0 0 14px', fontSize: 11.5, color: 'var(--ink-faint)', lineHeight: 1.4 }}>Brain Explorer keeps this plan on this device. It cannot open Roblox, set screen time, or grant the reward.</p>
+        <div style={{ display: 'flex', gap: 8 }}><button onClick={() => setStep(1)} style={{ ...pencilBtn(false), border: '1px solid var(--hair)' }}>Back</button><button disabled={!grownupAgree || !kidAgree} onClick={() => onComplete({ childName: kidName.trim(), reward })} style={{ ...pencilBtn(grownupAgree && kidAgree), flex: 1, padding: '12px', opacity: grownupAgree && kidAgree ? 1 : .45, cursor: grownupAgree && kidAgree ? 'pointer' : 'default' }}>Start our Brain Quest! ✨</button></div>
+      </React.Fragment>}
+    </section>
+  </div>;
+}
+
+function QuestMeter({ quest, mobile, onClaimReward }) {
+  if (!quest.onboarded) return null;
+  const [open, setOpen] = React.useState(false);
+  const tour = !!(quest.missions['guided-tour'] && quest.missions['guided-tour'].mastered);
+  const lesson = !!(quest.missions['first-lesson'] && quest.missions['first-lesson'].mastered);
+  const ready = quest.stars >= 100 && tour && lesson;
+  const pct = Math.min(100, quest.stars);
+  const left = (tour ? 0 : 1) + (lesson ? 0 : 1);
+  const place = mobile ? { top: 76, left: 12 } : { left: 16, bottom: 16 };
+  return <div className="glass pop" style={{ position: 'absolute', zIndex: 29, width: mobile ? 196 : 222, borderRadius: 17, padding: 10, ...place }}>
+    <button onClick={() => setOpen(v => !v)} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 8, border: 'none', background: 'transparent', cursor: 'pointer', padding: 1, color: '#45365a', fontFamily: 'var(--font)', textAlign: 'left' }} aria-expanded={open}>
+      <span style={{ width: 33, height: 33, borderRadius: 12, display: 'grid', placeItems: 'center', background: ready ? '#fff0b7' : '#efe9ff', fontSize: 18 }}>⭐</span><span style={{ flex: 1 }}><span style={{ display: 'block', fontSize: 12.5, fontWeight: 850 }}>Family Brain Quest</span><span style={{ display: 'block', marginTop: 1, fontSize: 11, color: '#826f91' }}>{quest.stars} / 100 Brain Stars</span></span><span style={{ color: '#9b89a9' }}>{open ? '⌃' : '⌄'}</span>
+    </button>
+    <div style={{ height: 7, borderRadius: 99, overflow: 'hidden', background: '#e7e0ef', margin: '9px 1px 2px' }}><div style={{ width: pct + '%', height: '100%', borderRadius: 99, background: ready ? 'linear-gradient(90deg,#ffbd4b,#ff7e8b)' : 'linear-gradient(90deg,#8e79f5,#f38aaa)', transition: 'width .35s ease' }} /></div>
+    {open && <div className="fade" style={{ paddingTop: 10 }}>
+      <div style={{ display: 'grid', gap: 6, marginBottom: 10, fontSize: 11.5, lineHeight: 1.35, color: '#665776' }}><span>{tour ? '✓' : '○'} Fly with Nori and solve her memory check</span><span>{lesson ? '✓' : '○'} Finish one lesson and show what you know</span></div>
+      {ready && !quest.rewardGiven ? <button onClick={onClaimReward} style={{ ...pencilBtn(true), width: '100%', padding: '10px', fontSize: 11.5 }}>Grown-up: celebrate our reward</button> : quest.rewardGiven ? <div style={{ padding: '8px 9px', borderRadius: 10, background: '#eef8ea', color: '#38683f', fontSize: 11.5, fontWeight: 800 }}>🎉 Family celebration marked!</div> : <div style={{ padding: '8px 9px', borderRadius: 10, background: '#fff3cd', color: '#7a6027', fontSize: 11.5, fontWeight: 750 }}>{left} learning check{left === 1 ? '' : 's'} left · keep going!</div>}
+      <div style={{ marginTop: 8, fontSize: 10.5, color: '#9a8a9f', lineHeight: 1.35 }}>Reward: {quest.reward}</div>
+    </div>}
+  </div>;
+}
+
+function FamilyRewardDialog({ quest, onClose, onConfirm }) {
+  return <div style={{ position: 'fixed', inset: 0, zIndex: 91, background: 'rgba(19,18,38,.58)', backdropFilter: 'blur(8px)', display: 'grid', placeItems: 'center', padding: 16 }}><section className="glass pop" style={{ width: 'min(420px, 100%)', borderRadius: 24, padding: '24px 22px', textAlign: 'center' }}><div style={{ fontSize: 48, marginBottom: 8 }}>🏆</div><div className="eyebrow">Family reward ready</div><h2 style={{ margin: '7px 0 8px', color: '#413252', fontSize: 24, letterSpacing: '-.03em' }}>Amazing brain work!</h2><p style={{ margin: '0 0 16px', color: 'var(--ink-soft)', lineHeight: 1.5, fontSize: 13.5 }}>Your explorer completed the quest and showed their understanding. A grown-up chooses whether to give <b>{quest.reward}</b> now or later.</p><p style={{ margin: '0 0 18px', padding: '9px 11px', borderRadius: 11, background: '#fff3cc', color: '#745922', fontSize: 11.5, lineHeight: 1.4 }}>This confirms a family celebration only. It does not open Roblox or change any screen-time settings.</p><div style={{ display: 'flex', gap: 8 }}><button onClick={onClose} style={{ ...pencilBtn(false), border: '1px solid var(--hair)', flex: 1 }}>Not yet</button><button onClick={onConfirm} style={{ ...pencilBtn(true), flex: 1 }}>Celebrate together! ✨</button></div></section></div>;
+}
 
 function App() {
   const [t, setTweak] = useTweaks(TWEAK_DEFAULTS);
@@ -265,6 +369,7 @@ function App() {
   const [pos, setPos] = React.useState(() => { try { return JSON.parse(localStorage.getItem('ba_pos')) || { x: 16, y: 16 }; } catch (e) { return { x: 16, y: 16 }; } });
   const [hover, setHover] = React.useState(null); // {id, x, y}
   const [noriLesson, setNoriLesson] = React.useState(null);
+  const [noriHighlight, setNoriHighlight] = React.useState(null);
   const [hint, setHint] = React.useState(true);
   const [posterBusy, setPosterBusy] = React.useState(false);
   const noriLessonRef = React.useRef(null);
@@ -296,12 +401,45 @@ function App() {
   const [completed, setCompleted] = React.useState(() => {
     try { return new Set(JSON.parse(localStorage.getItem('ba_completed') || '[]')); } catch (e) { return new Set(); }
   });
+  const [quest, setQuest] = React.useState(loadFamilyQuest);
+  const [rewardDialog, setRewardDialog] = React.useState(false);
   const [toast, setToast] = React.useState('');
   const flash = (m) => { setToast(m); clearTimeout(window.__tt); window.__tt = setTimeout(() => setToast(''), 2200); };
   const quizPickRef = React.useRef(null);     // LessonQuiz answer() for "find" questions
   const quizFindRef = React.useRef(null);     // { idToKey } while a find-question is live
 
   React.useEffect(() => { try { localStorage.setItem('ba_completed', JSON.stringify([...completed])); } catch (e) {} }, [completed]);
+  React.useEffect(() => { try { localStorage.setItem(QUEST_STORAGE, JSON.stringify(quest)); } catch (e) {} }, [quest]);
+
+  const beginFamilyQuest = (plan) => {
+    setQuest({ ...EMPTY_QUEST, ...plan, onboarded: true, missions: {}, stars: 0, rewardGiven: false });
+    flash('✨ Family Brain Quest started — let’s earn some Brain Stars!');
+  };
+  const awardCheckStar = () => {
+    setQuest(q => q.onboarded ? { ...q, stars: Math.min(100, q.stars + 5) } : q);
+    if (quest.onboarded) flash('⭐ +5 Brain Stars for a thoughtful answer!');
+  };
+  const completeQuestMission = (mission, mastered) => {
+    if (!quest.onboarded) return;
+    const isTour = mission === 'guided-tour';
+    setQuest(q => {
+      if (!q.onboarded) return q;
+      const before = q.missions[mission] || {};
+      const completionStars = before.complete ? 0 : 20;
+      const masteryStars = mastered && !before.mastered ? (isTour ? 15 : 30) : 0;
+      return {
+        ...q,
+        stars: Math.min(100, q.stars + completionStars + masteryStars),
+        missions: { ...q.missions, [mission]: { complete: true, mastered: !!(before.mastered || mastered) } },
+      };
+    });
+    flash(mastered ? '🌟 Wonderful thinking — that learning check is complete!' : '⭐ You finished a quest step. Try the check-in again to earn its mastery stars.');
+  };
+  const celebrateFamilyReward = () => {
+    setQuest(q => ({ ...q, rewardGiven: true }));
+    setRewardDialog(false);
+    flash('🎉 Celebration marked — great family teamwork!');
+  };
 
   const [consent, setConsent] = React.useState(() => (window.BrainAnalytics ? window.BrainAnalytics.consent() : 'denied'));
   const acceptCookies = () => { window.BrainAnalytics && window.BrainAnalytics.grant(); setConsent('granted'); };
@@ -458,11 +596,26 @@ function App() {
 
   const stageKey = stageActive ? stageActive.systemId + ':' + stageActive.stageIndex : 'none';
   const quizKey = quizFind ? openLessonId + ':q' + qIdx : 'none';
+  const noriHighlightKey = noriHighlight ? JSON.stringify(noriHighlight) : 'none';
 
   // ---- drive the real 3D scene from the active pathway stage / quiz ----
   React.useEffect(() => {
     const s = sceneRef.current; if (!s) return;
-    if (quizFind) {
+    if (noriHighlight) {
+      const ids = nodes.filter(n =>
+        (noriHighlight.categories && noriHighlight.categories.includes(n.category)) ||
+        (noriHighlight.labels && noriHighlight.labels.includes(n.label)) ||
+        (noriHighlight.regions && noriHighlight.regions.includes(n.region)) ||
+        (noriHighlight.parents && noriHighlight.parents.includes(n.parent))
+      ).map(n => n.id);
+      quizFindRef.current = null;
+      if (ids.length) {
+        s.setHighlight(ids, []);
+        const t = setTimeout(() => s.frameNodes(ids, 3.15), 80);
+        return () => clearTimeout(t);
+      }
+      s.clearHighlight();
+    } else if (quizFind) {
       const ids = []; const idToKey = {};
       quizFind.keys.forEach(k => window.SYS.idsForKey(k).forEach(id => { ids.push(id); idToKey[id] = k; }));
       quizFindRef.current = { idToKey };
@@ -477,7 +630,7 @@ function App() {
       quizFindRef.current = null;
       s.clearHighlight();
     }
-  }, [stageKey, quizKey, sceneReady]);
+  }, [stageKey, quizKey, noriHighlightKey, sceneReady]);
 
   // ---- system actions ----
   const startSystem = (id) => {
@@ -527,6 +680,7 @@ function App() {
     setQuizTally(t => ({ asked: t.asked + quizSet.length, correct: t.correct + correct }));
     setLessonPlaying(false); setPhase('done');
     setCompleted(c => new Set([...c, openLessonId]));
+    completeQuestMission('first-lesson', correct >= Math.ceil(quizSet.length * 2 / 3));
   };
   // "Ask me more": draw a fresh round from the bank and return to the quiz
   const moreQuestions = () => { if (lesson && lesson.quiz) { setLessonPlaying(false); startQuizRound(lesson.quiz); } };
@@ -735,7 +889,8 @@ function App() {
       <canvas ref={canvasRef} className="three" />
       <PencilLayer onReveal={() => applyPreset(PRESETS.find(p => p.id === 'deep'))} />
       <NoriGuide selected={selNode} lesson={noriLesson} onStartJourney={() => noriLessonRef.current && noriLessonRef.current.start()} />
-      <NoriLesson ref={noriLessonRef} onView={(id) => applyPreset(PRESETS.find(p => p.id === id))} onState={setNoriLesson} />
+      <NoriLesson ref={noriLessonRef} onView={(id) => applyPreset(PRESETS.find(p => p.id === id))} onState={setNoriLesson} onHighlight={setNoriHighlight} onQuestTour={(mastered) => completeQuestMission('guided-tour', mastered)} />
+      <QuestMeter quest={quest} mobile={mobile} onClaimReward={() => setRewardDialog(true)} />
 
       {/* corner toolbar: save poster · credits · shuffle palette · subsystem key */}
       <Legend groups={groups} layerOn={layerOn} onPoster={savePoster} posterBusy={posterBusy} onCopyLink={copyShareLink} onZoom={zoom} mobile={mobile}
@@ -797,7 +952,7 @@ function App() {
       )}
       {lesson && phase === 'quiz' && (
         <LessonQuiz lesson={lesson} quiz={quizSet} qIdx={qIdx} setQIdx={setQIdx} answers={answers} setAnswers={setAnswers}
-          onFinish={completeLesson} pickFromStage={quizPickRef} mobile={mobile} />
+          onFinish={completeLesson} pickFromStage={quizPickRef} onQuestAnswer={awardCheckStar} mobile={mobile} />
       )}
       {lesson && phase === 'done' && (
         <LessonComplete lesson={lesson} score={quizSet.reduce((a, q, i) => a + (answers[i] === q.answer ? 1 : 0), 0)}
@@ -806,6 +961,9 @@ function App() {
       )}
 
       <Toast msg={toast} />
+
+      {!quest.onboarded && <YayaOnboarding onComplete={beginFamilyQuest} mobile={mobile} />}
+      {rewardDialog && <FamilyRewardDialog quest={quest} onClose={() => setRewardDialog(false)} onConfirm={celebrateFamilyReward} />}
 
       {/* hover tooltip */}
       {hoverNode && !selNode && (

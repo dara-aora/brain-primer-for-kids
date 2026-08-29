@@ -35,7 +35,7 @@ function LessonIntro({ lesson, onBegin, onClose, mobile }) {
 }
 
 /* ---------------- Lesson quiz ---------------- */
-function LessonQuiz({ lesson, quiz, qIdx, setQIdx, answers, setAnswers, onFinish, pickFromStage, mobile }) {
+function LessonQuiz({ lesson, quiz, qIdx, setQIdx, answers, setAnswers, onFinish, pickFromStage, onQuestAnswer, mobile }) {
   quiz = quiz || lesson.quiz || [];
   const q = quiz[qIdx];
   if (!q) return null;
@@ -43,7 +43,12 @@ function LessonQuiz({ lesson, quiz, qIdx, setQIdx, answers, setAnswers, onFinish
   const answered = given !== undefined;
   const correct = given === q.answer;
 
-  const answer = (val) => { if (answered) return; setAnswers({ ...answers, [qIdx]: val }); };
+  const answer = (val) => {
+    if (answered) return;
+    const isCorrect = val === q.answer;
+    setAnswers({ ...answers, [qIdx]: val });
+    if (isCorrect && onQuestAnswer) onQuestAnswer();
+  };
   // expose a stage-pick handler for "find" questions so a click on the brain answers
   React.useEffect(() => { pickFromStage.current = (q.type === 'find' && !answered) ? answer : null; return () => { pickFromStage.current = null; }; }, [qIdx, answered]);
 
